@@ -85,4 +85,4 @@ streamlit run app/00_Стартовая_страница.py
 
 ## Демо
 
-Работающее приложение: [открыть в Streamlit Cloud](https://app-app-mofn8vizmfyx5zzajeelhc.streamlit.app)
+Работающее приложение: [открыть в Streamlit Cloud](https://credit-card-fraud-detection-app-test.streamlit.app)
