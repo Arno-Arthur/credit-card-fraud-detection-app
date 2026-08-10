@@ -27,17 +27,35 @@ FEATURE_COLS = [
     "online_order"
 ]
 
+def show_model_load_warning(model_name, error):
+    st.warning(
+        f"Модель «{model_name}» не загружена: {error}. "
+        "Чаще всего причина в несовместимости версий numpy, scikit-learn или joblib."
+    )
+
+
 @st.cache_resource
 def load_models():
     models = {}
+    errors = {}
+
+    model_loaders = {
+        "Дерево решений": lambda: joblib.load(MODELS_DIR / "ml1_classic.joblib"),
+        "Градиентный бустинг": lambda: joblib.load(MODELS_DIR / "ml2_boost.joblib"),
+        "Случайный лес": lambda: joblib.load(MODELS_DIR / "ml4_bagging.joblib"),
+    }
+
+    for model_name, loader in model_loaders.items():
+        try:
+            models[model_name] = loader()
+        except Exception as error:
+            errors[model_name] = error
+
+    catboost_path = MODELS_DIR / "ml3_catboost.cbm"
+    xgboost_path = MODELS_DIR / "ml3_xgboost.json"
+    advanced_path = MODELS_DIR / "ml3_adv.joblib"
+
     try:
-        models["Дерево решений"] = joblib.load(MODELS_DIR / "ml1_classic.joblib")
-        models["Градиентный бустинг"] = joblib.load(MODELS_DIR / "ml2_boost.joblib")
-
-        catboost_path = MODELS_DIR / "ml3_catboost.cbm"
-        xgboost_path = MODELS_DIR / "ml3_xgboost.json"
-        advanced_path = MODELS_DIR / "ml3_adv.joblib"
-
         if catboost_path.exists():
             cb = CatBoostClassifier()
             cb.load_model(catboost_path)
@@ -48,18 +66,28 @@ def load_models():
             models["XGBoost"] = xgb
         elif advanced_path.exists():
             models["Продвинутый бустинг"] = joblib.load(advanced_path)
+    except Exception as error:
+        errors["Продвинутая модель"] = error
 
-        models["Случайный лес"] = joblib.load(MODELS_DIR / "ml4_bagging.joblib")
-
+    try:
         with open(MODELS_DIR / "ml5_stacking.pkl", "rb") as file:
             models["Стекинг"] = pickle.load(file)
+    except Exception as error:
+        errors["Стекинг"] = error
 
-        return models
-    except Exception as e:
-        st.error(f"Ошибка загрузки моделей: {e}")
-        st.stop()
+    return models, errors
 
-models_dict = load_models()
+models_dict, model_errors = load_models()
+
+for failed_model, error in model_errors.items():
+    show_model_load_warning(failed_model, error)
+
+if not models_dict:
+    st.error(
+        "Не удалось загрузить ни одну модель. Установите версии библиотек из requirements.txt "
+        "или переобучите и сохраните модели в текущем окружении."
+    )
+    st.stop()
 
 model_name = st.selectbox("Выберите модель", list(models_dict.keys()))
 model = models_dict[model_name]
